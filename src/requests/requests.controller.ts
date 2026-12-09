@@ -51,6 +51,13 @@ export class RequestsController {
   ) {
     return this.step(u, id, "start", b);
   }
+  @Post(":id/undo-start") @HttpCode(200) undoStart(
+    @CurrentUser() u: SessionUser,
+    @Param("id") id: string,
+    @Body() b: unknown,
+  ) {
+    return this.step(u, id, "undo-start", b);
+  }
   @Post(":id/resolve") @HttpCode(200) resolve(
     @CurrentUser() u: SessionUser,
     @Param("id") id: string,
