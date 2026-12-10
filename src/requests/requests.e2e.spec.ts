@@ -289,6 +289,29 @@ describe("workflow actions", () => {
     expect(body.status).toBe("in_progress");
   });
 
+  it("undoes a start the same coordinator just made, back to scheduled", async () => {
+    await coordinator().post("/api/requests/req_023/start").expect(200);
+    const { body } = await coordinator().post("/api/requests/req_023/undo-start").expect(200);
+    expect(body).toMatchObject({ status: "scheduled", visitWindow: expect.any(Object) });
+    expect(body.timeline.at(-1)).toMatchObject({
+      type: "start_undone",
+      fromStatus: "in_progress",
+      toStatus: "scheduled",
+      actorId: "usr_coord_grace",
+    });
+    await coordinator().post("/api/requests/req_023/undo-start").expect(409);
+  });
+
+  it("undoes a start only within a minute, by the same coordinator, before anything else", async () => {
+    // KW-1017 was started days ago.
+    const late = await coordinator().post("/api/requests/req_017/undo-start").expect(409);
+    expect(late.body.code).toBe("UNDO_WINDOW_CLOSED");
+    await coordinator().post("/api/requests/req_023/start").expect(200);
+    await api.as("resident").post("/api/requests/req_023/undo-start").expect(403);
+    await api.as("manager").post("/api/requests/req_023/undo-start").expect(403);
+    await api.as("usr_coord_theo").post("/api/requests/req_023/undo-start").expect(404);
+  });
+
   it("requires a session", async () => {
     await api.http().post("/api/requests/req_030/triage").send({}).expect(401);
     await api.http().post("/api/requests").send(validCreate()).expect(401);

@@ -107,6 +107,7 @@ const TIMELINE_EVENT_TYPES = [
   "scheduled",
   "rescheduled",
   "started",
+  "start_undone",
   "resolved",
   "note",
   "cancelled",
@@ -219,6 +220,22 @@ export function canStillReopen(
 ) {
   if (request.status !== "resolved" || !request.resolvedAt) return false;
   return now.getTime() - new Date(request.resolvedAt).getTime() <= REOPEN_DAYS * 86_400_000;
+}
+
+/** Seconds after "Mark in progress" during which the same person can undo it (2.5). */
+export const UNDO_START_SECONDS = 60;
+
+/** True while the latest event is this user's own recent start, so nothing else has happened since. */
+export function canUndoStart(
+  request: Pick<MaintenanceRequest, "status" | "timeline">,
+  userId: string,
+  now: Date = new Date(),
+) {
+  const last = request.timeline.at(-1);
+  if (request.status !== "in_progress" || last?.type !== "started" || last.actorId !== userId) {
+    return false;
+  }
+  return now.getTime() - new Date(last.at).getTime() <= UNDO_START_SECONDS * 1000;
 }
 
 // Action inputs (forms + MSW validation). `today` is building-local YYYY-MM-DD.

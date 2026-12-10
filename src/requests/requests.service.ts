@@ -9,6 +9,7 @@ import {
   assignSchema,
   canChangeVendor,
   canStillReopen,
+  canUndoStart,
   cancelSchema,
   makeRequestCreateSchema,
   makeScheduleSchema,
@@ -29,6 +30,7 @@ export const WORKFLOW_ACTIONS = [
   "assign",
   "schedule",
   "start",
+  "undo-start",
   "resolve",
   "cancel",
   "reopen",
@@ -133,7 +135,9 @@ export class RequestsService {
   /** Apply a workflow step: role and scope, then the status machine, then the body. */
   async workflow(user: SessionUser, id: string, action: WorkflowAction, body: unknown) {
     const found = await this.findVisible(user, id);
-    authorize(user, `request:${action}` as Action, found);
+    // Undoing a start needs the same permission as starting.
+    const permission = action === "undo-start" ? "request:start" : `request:${action}`;
+    authorize(user, permission as Action, found);
     const record = (
       event: Omit<TimelineEvent, "id" | "at" | "fromStatus" | "toStatus">,
       to = found.status,
@@ -191,6 +195,16 @@ export class RequestsService {
         const next = nextStatus(found.status, "request:start");
         if (!next) throw invalidTransition(found, "started");
         return record({ type: "started", actorId: user.id }, next);
+      }
+      case "undo-start": {
+        if (found.status !== "in_progress") throw invalidTransition(found, "moved back");
+        if (!canUndoStart(found, user.id)) {
+          throw conflict(
+            "UNDO_WINDOW_CLOSED",
+            "Only the person who marked it in progress can undo that, within a minute.",
+          );
+        }
+        return record({ type: "start_undone", actorId: user.id }, "scheduled");
       }
       case "resolve": {
         const next = nextStatus(found.status, "request:resolve");
