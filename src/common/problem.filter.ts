@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from "@nestjs/common";
 import type { Response } from "express";
+import { requestIdOf } from "./request-id.js";
 
 /** Every error leaves as problem details JSON; unexpected ones become a generic 500. */
 @Catch()
@@ -20,7 +21,11 @@ export class ProblemFilter implements ExceptionFilter {
         );
       return;
     }
-    this.logger.error(exception);
-    response.status(500).json({ title: "Server error", status: 500 });
+    const requestId = requestIdOf(response);
+    this.logger.error(
+      `[${requestId}] ${exception instanceof Error ? exception.message : String(exception)}`,
+      exception instanceof Error ? exception.stack : undefined,
+    );
+    response.status(500).json({ title: "Server error", status: 500, requestId });
   }
 }

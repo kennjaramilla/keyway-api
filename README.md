@@ -51,7 +51,7 @@ All under `/api`. `@Public()` routes need no session.
 
 | Area        | Endpoints                                                                                                                                                     |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Health      | `GET /health` (public)                                                                                                                                        |
+| Health      | `GET /health` (liveness), `GET /health/ready` (503 until MongoDB answers), both public                                                                        |
 | Session     | `GET /demo/people` (public), `GET\|POST\|DELETE /session`, `PUT /session/building`, `POST /demo/reset`                                                        |
 | Requests    | `GET /requests?buildingId`, `POST /requests`, `GET /requests/:id`, `POST /requests/:id/{triage,assign,schedule,start,undo-start,resolve,cancel,reopen}`       |
 | Vendors     | `GET /vendors?buildingId`                                                                                                                                     |
@@ -68,4 +68,5 @@ All under `/api`. `@Public()` routes need no session.
 - Payments mark charges paid with a guarded `updateMany` (`paidAt: null`), so a double submit pays once and the other gets 409.
 - The mock API's `?fail=messages` / `?fail=payments` demo toggles are frontend-only and don't exist here.
 - Errors are problem details JSON (`{ title, status, detail, code?, errors? }`), the same shape as the mock API.
+- Every response has an `X-Request-Id` (a safe incoming one is kept). A 500 repeats it as `requestId`, and the log line starts with it.
 - `401` no session, `403` wrong role, `404` out of scope (never reveals that something exists), `409` invalid state change, `422` validation.
